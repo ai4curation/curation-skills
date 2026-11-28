@@ -75,9 +75,12 @@ sub usage {
     my $sn = scriptname();
 
     <<EOM;
-$sn  OBO-FILE [ -d TERM-DIR ] TERM1 TERM2 ...
+$sn [ -d TERM-DIR ] OBO-FILE TERM1 TERM2 ...
 
-Checks out obo files into TERM-DIR from the OBO-FILE
+Checks out obo files into TERM-DIR (default: terms) from the OBO-FILE.
+Options must come before OBO-FILE.
+
+The last stanza in OBO-FILE cannot be checked out.
 
 Example:
 

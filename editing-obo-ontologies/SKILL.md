@@ -1,6 +1,6 @@
 ---
 name: editing-obo-ontologies
-description: Skills and tools for editing OBO format ontologies, including querying terms, checking out/checking in individual terms, and following OBO format conventions. Do not use this if the source for the ontology you are editing is not in obo format (e.g. ofn)
+description: Skills and tools for editing OBO format ontologies, including querying terms, editing single stanzas in large edit files, and following OBO format conventions. Do not use this if the source for the ontology you are editing is not in obo format (e.g. ofn)
 ---
 
 # OBO Ontology Editing Guide
@@ -11,7 +11,6 @@ This skill provides guidance and tools for editing ontologies in OBO format.
 
 Most OBO ontologies follow a similar structure:
 - Main development file is typically `src/ontology/{ontology}-edit.obo`
-- Individual terms can be checked out to `terms/` directory for editing
 - Some projects may have different layouts - check the project's documentation
 
 ## Querying Ontology Terms
@@ -24,9 +23,11 @@ Use the `obo-grep.pl` script for searching OBO files:
     - `obo-grep.pl --noheader -r 'ONTO:0004177' src/ontology/{ontology}-edit.obo`
 - Search by regex (e.g., all mentions of hand or foot):
     - `obo-grep.pl --noheader -r '(hand|foot)' src/ontology/{ontology}-edit.obo`
+- Line number of a stanza, before editing it:
+    - `grep -n '^id: ONTO:0004177$' src/ontology/{ontology}-edit.obo`
 - Search is much faster than full file reads
 - ONLY search the main edit file (usually `src/ontology/{ontology}-edit.obo`)
-- DO NOT do manual greps or read entire files unless necessary
+- DO NOT read entire files; use `obo-grep.pl` to see stanzas and `grep -n` only to get line numbers
 
 ## Before Making Edits
 
@@ -38,23 +39,42 @@ Use the `obo-grep.pl` script for searching OBO files:
 
 ## Editing Workflow
 
-### IMPORTANT: Use Checkout/Checkin for Large Files
+### Edit the file directly, one stanza at a time
 
-- Do not edit large ontology files directly
-- Use the checkout/checkin workflow for individual terms
-- Check out a term: `obo-checkout.pl src/ontology/{ontology}-edit.obo ONTO:1234567 [OTHER_IDS]`
-- This creates a single stanza file: `terms/{ontology}_1234567.obo` (note: colon replaced with underscore)
-- Edit the small file in the `terms/` folder
-- Check back in: `obo-checkin.pl src/ontology/{ontology}-edit.obo ONTO:1234567 [OTHER_IDS]`
-- Checking in updates the edit file and removes the file from `terms/`
-- You can edit multiple terms in one batch file if needed
+Edit files are often large (Mondo's is 46 MB, 700k lines), so:
+
+- NEVER Read or Write the whole file. Many Read tools refuse files this size anyway.
+- Find the stanza's line number: `grep -n '^id: ONTO:NNNNNNN$' src/ontology/{ontology}-edit.obo`
+- Read only that stanza, with offset/limit (e.g. offset = line number, limit = 60).
+- Edit with an `old_string` that is unique in the whole file. Many lines repeat across stanzas (e.g. the same `is_a: ONTO:0019501 ! parent` in every child), so include a stanza-specific line next to the one you change (the `id:` or `name:` line, or a specific xref). If Edit reports the string is not unique, add context; never use `replace_all` on the edit file.
+- Line numbers move after every edit. Run `grep -n` again before the next Read.
+- New terms: insert the new stanza after the stanza with the next-lower ID. Normalisation fixes the order anyway.
+
+After the edits, normalise and check the syntax before committing:
+
+- Normalise. In ODK repositories: `make NORM && mv NORM {ontology}-edit.obo` in `src/ontology/`, if the project defines a `NORM` target (in non-TTY contexts run it through the ODK docker image, e.g. with the `odk` skill). This fixes stanza and tag order.
+- Check the syntax with `robot convert` (see "Syntax Checking" below).
+
+### Fallback: checkout/checkin
+
+Only use this if your edit tool cannot do a partial read or a targeted string replacement on a large file (some agent harnesses, e.g. Goose or the GitHub Copilot coding agent, may not). Agents that can edit directly should not use it.
+
+- Check out: `obo-checkout.pl src/ontology/{ontology}-edit.obo ONTO:1234567 [OTHER_IDS]`
+    - Writes one file per stanza: `terms/ONTO_1234567.obo` (the colon becomes an underscore). Use `-d DIR` before the OBO file to write somewhere other than `terms/`.
+    - The last stanza in the file cannot be checked out (the script writes a stanza only when it reaches the next `[` header).
+- Edit the files in `terms/`.
+- Check in: `obo-checkin.pl src/ontology/{ontology}-edit.obo ONTO:1234567 [OTHER_IDS]`
+    - Replaces each named stanza with the file content, rewrites and re-sorts the whole edit file, and deletes the term files (`-p` keeps them, `-n` is a dry run).
+    - Instead of IDs you can pass a batch file holding several stanzas separated by blank lines, e.g. `obo-checkin.pl src/ontology/{ontology}-edit.obo terms/my_batch.obo`. Batch files only work with checkin; checkout does not read them.
+- Check in right after editing. Checkin writes back the stanza as it was at checkout time plus your edits, so anything that changed that stanza in the edit file in between (a NORM run, a template merge, owltools, another agent) is reverted without an error.
+- Normalise and check the syntax as above.
 
 ### Scripts Available
 
-This skill includes three essential scripts:
+This skill includes three scripts:
 1. `obo-grep.pl` - Fast searching of OBO files
-2. `obo-checkout.pl` - Extract terms to individual files for editing
-3. `obo-checkin.pl` - Merge edited terms back into main file
+2. `obo-checkout.pl` - Fallback only: extract stanzas to individual files
+3. `obo-checkin.pl` - Fallback only: merge edited stanzas back into the main file
 
 All scripts are available in your PATH when this skill is loaded.
 

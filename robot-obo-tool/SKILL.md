@@ -29,7 +29,7 @@ Use ROBOT when you need to:
 Do NOT use ROBOT when:
 
 - You want to search external ontologies interactively - use OAK or OLS MCP instead
-- You want to edit individual OBO stanzas by hand - use obo-grep/obo-checkout tools instead
+- You want to edit individual OBO stanzas by hand - use obo-grep and a targeted edit instead (see the editing-obo-ontologies skill)
 - You need programmatic ontology access from Python - use oaklib instead
 
 ## Installation & Setup
