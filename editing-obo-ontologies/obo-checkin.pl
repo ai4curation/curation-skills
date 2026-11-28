@@ -185,9 +185,20 @@ sub usage {
     my $sn = scriptname();
 
     <<EOM;
-$sn  OBO-FILE [ -d TERM-DIR ] TERM1 TERM2 ...
+$sn [ -d TERM-DIR ] [ -n ] [ -p ] OBO-FILE TERM1 TERM2 ...
 
-Checks in obo files from TERM-DIR into the OBO-FILE
+Checks in obo files from TERM-DIR (default: terms) into the OBO-FILE.
+Options must come before OBO-FILE.
+
+  -d, --outdir DIR        directory holding the term files
+  -n, --dry-run           write OBO-FILE.tmp, leave OBO-FILE unchanged
+  -p, --preserve-files    keep the term files after checkin
+
+A TERM can also be the path of a batch file with several stanzas
+separated by blank lines, e.g. terms/my_batch.obo.
+
+Each named stanza is replaced wholesale with the file content, so
+changes made to that stanza in OBO-FILE since checkout are lost.
 
 Example:
 
